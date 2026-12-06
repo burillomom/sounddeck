@@ -8,12 +8,18 @@ import { EqualizerPanel } from "./components/EqualizerPanel";
 import { HeadphoneStage3D } from "./components/HeadphoneStage3D";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { TopBar, type AppTab } from "./components/TopBar";
+import { WiredEqualizerPanel } from "./components/WiredEqualizerPanel";
+import { WiredStagePanel } from "./components/WiredStagePanel";
 import type {
+  AudioSink,
   AudioTelemetry,
   CustomEqProfile,
   DeviceState,
   EqPreset,
   PairedDevice,
+  WiredEqStatus,
+  WiredFilter,
+  WiredModel,
 } from "./types";
 
 function readInitialTab(): AppTab {
@@ -27,6 +33,19 @@ function readInitialTab(): AppTab {
 export function App() {
   const [devices, setDevices] = useState<PairedDevice[]>([]);
   const [selectedMac, setSelectedMac] = useState<string | null>(null);
+  const [selectedWired, setSelectedWired] = useState<WiredModel | null>(null);
+  const [audioSinks, setAudioSinks] = useState<AudioSink[]>([]);
+  const [selectedSink, setSelectedSink] = useState<string>("");
+  const [wiredEqStatus, setWiredEqStatus] = useState<WiredEqStatus>({
+    active: false,
+    target_sink: null,
+    preamp_db: 0,
+    filter_count: 0,
+  });
+  const lastWiredPayloadRef = useRef<{ preamp: number; filters: WiredFilter[] }>({
+    preamp: 0,
+    filters: [],
+  });
   const [deviceState, setDeviceState] = useState<DeviceState | null>(null);
   const [telemetry, setTelemetry] = useState<AudioTelemetry | null>(null);
   const [officialPresets, setOfficialPresets] = useState<EqPreset[]>([]);
@@ -113,6 +132,21 @@ export function App() {
     [connectMac, refreshTelemetry]
   );
 
+  const refreshSinks = useCallback(async () => {
+    try {
+      const sinks = await api.listAudioSinks();
+      setAudioSinks(sinks);
+      setSelectedSink((prev) => {
+        if (prev && sinks.some((s) => s.name === prev)) return prev;
+        return sinks.find((s) => s.is_default)?.name ?? sinks[0]?.name ?? "";
+      });
+      const st = await api.getWiredEqStatus();
+      setWiredEqStatus(st);
+    } catch {
+      /* non-fatal */
+    }
+  }, []);
+
   useEffect(() => {
     Promise.all([api.getOfficialPresets(), api.listCustomEqs()])
       .then(([official, custom]) => {
@@ -122,6 +156,7 @@ export function App() {
       .catch((err) => setError(String(err)));
 
     reloadDevices(true);
+    refreshSinks();
 
     let unlistenState: (() => void) | undefined;
     let unlistenDisc: (() => void) | undefined;
@@ -211,7 +246,8 @@ export function App() {
   }, []);
 
   const handleSelectDevice = async (mac: string) => {
-    if (mac === selectedMac) return;
+    setSelectedWired(null);
+    if (mac === selectedMac && deviceState) return;
     setError(null);
     setSelectedMac(mac);
     setDeviceState(null);
@@ -225,8 +261,62 @@ export function App() {
     }
   };
 
+  const handleSelectWired = (model: WiredModel) => {
+    setError(null);
+    setSelectedWired(model);
+    refreshSinks();
+  };
+
+  const handleApplyWiredEq = async (preampDb: number, filters: WiredFilter[]) => {
+    lastWiredPayloadRef.current = { preamp: preampDb, filters };
+    if (!selectedSink) return;
+    try {
+      const st = await api.applyWiredEq(selectedSink, preampDb, filters);
+      setWiredEqStatus(st);
+    } catch (err) {
+      setError(String(err));
+    }
+  };
+
+  const handleToggleWiredEq = async () => {
+    if (!selectedSink) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (wiredEqStatus.active) {
+        await api.stopWiredEq();
+        setWiredEqStatus((prev) => ({ ...prev, active: false }));
+      } else {
+        const { preamp, filters } = lastWiredPayloadRef.current;
+        const st = await api.applyWiredEq(selectedSink, preamp, filters);
+        setWiredEqStatus(st);
+      }
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSelectWiredSink = async (sinkName: string) => {
+    setSelectedSink(sinkName);
+    if (wiredEqStatus.active && sinkName) {
+      try {
+        const { preamp, filters } = lastWiredPayloadRef.current;
+        const st = await api.applyWiredEq(sinkName, preamp, filters);
+        setWiredEqStatus(st);
+      } catch (err) {
+        setError(String(err));
+      }
+    }
+  };
+
   const handleRefresh = async () => {
     setError(null);
+    if (selectedWired) {
+      await refreshSinks();
+      return;
+    }
     if (deviceState) {
       setBusy(true);
       try {
@@ -240,6 +330,7 @@ export function App() {
       }
     } else {
       await reloadDevices(true);
+      await refreshSinks();
     }
   };
 
@@ -331,9 +422,12 @@ export function App() {
         <TopBar
           devices={devices}
           selectedMac={selectedMac}
+          selectedWired={selectedWired}
+          wiredEqActive={wiredEqStatus.active}
           activeTab={activeTab}
           busy={busy || connecting}
           onSelectDevice={handleSelectDevice}
+          onSelectWired={handleSelectWired}
           onSelectTab={setActiveTab}
           onRefresh={handleRefresh}
         />
@@ -354,16 +448,38 @@ export function App() {
         )}
 
         <main className="workspace">
-          <HeadphoneStage3D
-            selectedDevice={selectedDevice}
-            deviceState={deviceState}
-            telemetry={telemetry}
-            connecting={connecting}
-            onConnect={connectMac}
-            onSetDefaultOutput={handleSetDefaultOutput}
-          />
+          {selectedWired ? (
+            <>
+              <WiredStagePanel
+                model={selectedWired}
+                sinks={audioSinks}
+                selectedSink={selectedSink}
+                eqStatus={wiredEqStatus}
+                busy={busy}
+                onSelectSink={handleSelectWiredSink}
+                onToggleEq={handleToggleWiredEq}
+              />
 
-          <div className="content-column">
+              <div className="content-column">
+                <WiredEqualizerPanel
+                  model={selectedWired}
+                  active={wiredEqStatus.active}
+                  onApply={handleApplyWiredEq}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <HeadphoneStage3D
+                selectedDevice={selectedDevice}
+                deviceState={deviceState}
+                telemetry={telemetry}
+                connecting={connecting}
+                onConnect={connectMac}
+                onSetDefaultOutput={handleSetDefaultOutput}
+              />
+
+              <div className="content-column">
             {deviceState ? (
               <AnimatePresence mode="wait">
                 {activeTab === "sound" && (
@@ -453,6 +569,8 @@ export function App() {
               </section>
             )}
           </div>
+            </>
+          )}
         </main>
       </div>
     </MotionConfig>

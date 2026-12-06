@@ -9,13 +9,25 @@ import {
 } from "motion/react";
 import liberty4Img from "../assets/products/liberty4_nc.webp";
 import lifeQ30Img from "../assets/products/life_q30.webp";
-import type { DeviceModel } from "../types";
+import kubaDiscoImg from "../assets/products/kuba_disco.webp";
+import arcanoShp80Img from "../assets/products/arcano_shp80.webp";
+import trnConchImg from "../assets/products/trn_conch.webp";
+import type { AnyDeviceModel } from "../types";
 
 interface Props {
-  model: DeviceModel;
+  model: AnyDeviceModel;
   standby: boolean;
   modeClass: string;
 }
+
+const PRODUCT_MEDIA: Record<AnyDeviceModel, { src: string; alt: string }> = {
+  liberty4_nc: { src: liberty4Img, alt: "Soundcore Liberty 4 NC" },
+  life_q30: { src: lifeQ30Img, alt: "Soundcore Life Q30" },
+  life_q30_cc: { src: lifeQ30Img, alt: "Soundcore Life Q30" },
+  kuba_disco: { src: kubaDiscoImg, alt: "Kuba Disco" },
+  arcano_shp80: { src: arcanoShp80Img, alt: "Arcano SHP80" },
+  trn_conch: { src: trnConchImg, alt: "TRN Conch" },
+};
 
 export function ProductStageVisual({ model, standby, modeClass }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -61,9 +73,7 @@ export function ProductStageVisual({ model, standby, modeClass }: Props) {
     rawY.set(0);
   };
 
-  const isBuds = model === "liberty4_nc";
-  const src = isBuds ? liberty4Img : lifeQ30Img;
-  const alt = isBuds ? "Soundcore Liberty 4 NC" : "Soundcore Life Q30";
+  const { src, alt } = PRODUCT_MEDIA[model];
 
   return (
     <div

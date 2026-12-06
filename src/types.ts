@@ -1,4 +1,58 @@
 export type DeviceModel = "liberty4_nc" | "life_q30" | "life_q30_cc";
+export type WiredModel = "kuba_disco" | "arcano_shp80" | "trn_conch";
+export type AnyDeviceModel = DeviceModel | WiredModel;
+
+export interface WiredHeadphone {
+  id: WiredModel;
+  name: string;
+  shortName: string;
+  subtitle: string;
+  badge: string;
+}
+
+export const WIRED_HEADPHONES: WiredHeadphone[] = [
+  {
+    id: "kuba_disco",
+    name: "Kuba Disco",
+    shortName: "Kuba Disco",
+    subtitle: "Over-ear fechado · PipeWire EQ",
+    badge: "CABEADO",
+  },
+  {
+    id: "arcano_shp80",
+    name: "Arcano SHP80",
+    shortName: "Arcano SHP80",
+    subtitle: "Over-ear semi-aberto · PipeWire EQ",
+    badge: "CABEADO",
+  },
+  {
+    id: "trn_conch",
+    name: "TRN Conch",
+    shortName: "TRN Conch",
+    subtitle: "In-ear · 3 bocais · PipeWire EQ",
+    badge: "CABEADO",
+  },
+];
+
+export interface AudioSink {
+  name: string;
+  description: string;
+  is_default: boolean;
+}
+
+export interface WiredFilter {
+  filter_type: "PK" | "LSC" | "HSC";
+  fc: number;
+  gain: number;
+  q: number;
+}
+
+export interface WiredEqStatus {
+  active: boolean;
+  target_sink: string | null;
+  preamp_db: number;
+  filter_count: number;
+}
 
 export type AmbientMode = "anc" | "transparency" | "normal";
 export type AncAutomationMode = "manual" | "adaptive" | "transportation";

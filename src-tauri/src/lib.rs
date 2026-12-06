@@ -4,7 +4,7 @@ mod protocol;
 mod storage;
 
 use bluetooth::BluetoothManager;
-use pipewire::AudioTelemetry;
+use pipewire::{AudioSink, AudioTelemetry, PipewireEqManager, WiredEqStatus, WiredFilter};
 use protocol::a3947::{self, TouchGestureWire};
 use protocol::presets::{self, EqPreset};
 use protocol::{
@@ -17,6 +17,7 @@ use tauri::{AppHandle, State};
 
 pub struct AppState {
     pub bt: BluetoothManager,
+    pub pw_eq: PipewireEqManager,
 }
 
 #[derive(Debug, Deserialize)]
@@ -358,6 +359,31 @@ fn delete_custom_eq(id: String) -> Result<Vec<CustomEqProfile>, String> {
     storage::delete_custom_eq(&id)
 }
 
+#[tauri::command]
+async fn list_audio_sinks() -> Result<Vec<AudioSink>, String> {
+    pipewire::list_wired_sinks().await
+}
+
+#[tauri::command]
+async fn apply_wired_eq(
+    target_sink: String,
+    preamp_db: f32,
+    filters: Vec<WiredFilter>,
+    state: State<'_, AppState>,
+) -> Result<WiredEqStatus, String> {
+    state.pw_eq.apply(target_sink, preamp_db, filters).await
+}
+
+#[tauri::command]
+async fn stop_wired_eq(state: State<'_, AppState>) -> Result<(), String> {
+    state.pw_eq.stop().await
+}
+
+#[tauri::command]
+async fn get_wired_eq_status(state: State<'_, AppState>) -> Result<WiredEqStatus, String> {
+    Ok(state.pw_eq.status().await)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tracing_subscriber::fmt()
@@ -367,9 +393,17 @@ pub fn run() {
         )
         .init();
 
+    use tauri::Manager;
     tauri::Builder::default()
         .manage(AppState {
             bt: BluetoothManager::new(),
+            pw_eq: PipewireEqManager::new(),
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Destroyed = event {
+                let state = window.state::<AppState>();
+                state.pw_eq.shutdown_blocking();
+            }
         })
         .invoke_handler(tauri::generate_handler![
             list_devices,
@@ -387,6 +421,10 @@ pub fn run() {
             list_custom_eqs,
             save_custom_eq,
             delete_custom_eq,
+            list_audio_sinks,
+            apply_wired_eq,
+            stop_wired_eq,
+            get_wired_eq_status,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Sounddeck");

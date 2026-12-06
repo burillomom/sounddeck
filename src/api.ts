@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   AmbientMode,
   AncAutomationMode,
+  AudioSink,
   AudioTelemetry,
   CustomEqProfile,
   DeviceState,
@@ -10,6 +11,8 @@ import type {
   PairedDevice,
   Q30AncScene,
   TransparencyMode,
+  WiredEqStatus,
+  WiredFilter,
 } from "./types";
 
 export interface SetAmbientParams {
@@ -68,6 +71,11 @@ export const api = {
   saveCustomEq: (name: string, bandsDb: number[]) =>
     invoke<CustomEqProfile>("save_custom_eq", { name, bandsDb }),
   deleteCustomEq: (id: string) => invoke<CustomEqProfile[]>("delete_custom_eq", { id }),
+  listAudioSinks: () => invoke<AudioSink[]>("list_audio_sinks"),
+  applyWiredEq: (targetSink: string, preampDb: number, filters: WiredFilter[]) =>
+    invoke<WiredEqStatus>("apply_wired_eq", { targetSink, preampDb, filters }),
+  stopWiredEq: () => invoke<void>("stop_wired_eq"),
+  getWiredEqStatus: () => invoke<WiredEqStatus>("get_wired_eq_status"),
   onDeviceState: (cb: (state: DeviceState) => void): Promise<UnlistenFn> =>
     listen<DeviceState>("device-state", (e) => cb(e.payload)),
   onDeviceDisconnected: (cb: (mac: string) => void): Promise<UnlistenFn> =>

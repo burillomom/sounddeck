@@ -1,4 +1,4 @@
-import type { DeviceModel } from "./types";
+import type { AnyDeviceModel, WiredFilter } from "./types";
 
 /**
  * AutoEQ (github.com/jaakkopasanen/AutoEq) parametric corrections, bundled
@@ -186,8 +186,45 @@ const LIFE_Q30: AutoEqProfile[] = [
   },
 ];
 
-export function autoEqProfilesFor(model: DeviceModel): AutoEqProfile[] {
-  return model === "liberty4_nc" ? LIBERTY_4_NC : LIFE_Q30;
+
+const TRN_CONCH: AutoEqProfile[] = [
+  {
+    id: "trn-conch-black",
+    source: "Fahryst",
+    rig: "IEC 711",
+    note: "Bocal preto (Reference)",
+    target: "Harman in-ear",
+    preamp: -2.8,
+    filters: [f("LSC", 105.0, 1.9, 0.7), f("PK", 674.0, 2.9, 0.91), f("PK", 143.0, -1.3, 0.99), f("PK", 2513.0, -2.4, 2.33), f("PK", 3446.0, 1.1, 3.59), f("HSC", 10000.0, -7.2, 0.7), f("PK", 5133.0, -1.7, 5.42), f("PK", 3937.0, 1.0, 4.66), f("PK", 7422.0, -1.3, 5.95), f("PK", 43.0, -0.1, 1.55)],
+    jm1Curve: [-3.25, -3.17, -3.0, -2.78, -2.53, -2.23, -1.91, -1.55, -1.11, -0.6, -0.25, -0.01, 0.39, 0.78, 1.1, 1.39, 1.58, 1.64, 1.57, 1.35, 0.96, 0.41, -0.34, -1.26, -2.09, -2.69, -3.25, -3.6, -3.5, -2.96, -2.51, -2.93, -4.36, -6.07, -7.22, -7.9, -8.26, -7.24, -5.53, -6.07, -8.05, -8.11],
+  },
+  {
+    id: "trn-conch-blue",
+    source: "Fahryst",
+    rig: "IEC 711",
+    note: "Bocal azul (Transparency)",
+    target: "Harman in-ear",
+    preamp: -2.9,
+    filters: [f("LSC", 105.0, 2.3, 0.7), f("PK", 662.0, 3.0, 0.84), f("PK", 2400.0, -3.3, 2.9), f("PK", 139.0, -1.2, 1.01), f("PK", 5281.0, -3.0, 5.33), f("HSC", 10000.0, -7.0, 0.7), f("PK", 3724.0, 1.6, 4.32), f("PK", 1311.0, -0.4, 1.52), f("PK", 7455.0, -1.0, 5.83), f("PK", 975.0, 0.5, 3.07)],
+    jm1Curve: [-3.0, -2.93, -2.77, -2.55, -2.31, -2.03, -1.71, -1.36, -0.92, -0.42, -0.1, 0.13, 0.53, 0.92, 1.23, 1.51, 1.7, 1.75, 1.67, 1.43, 1.01, 0.43, -0.35, -1.33, -2.24, -3.02, -3.83, -4.47, -4.51, -3.81, -3.06, -3.33, -4.86, -6.71, -7.76, -8.2, -8.36, -7.11, -5.24, -5.88, -8.08, -8.22],
+  },
+  {
+    id: "trn-conch-red",
+    source: "Fahryst",
+    rig: "IEC 711",
+    note: "Bocal vermelho (Atmosphere)",
+    target: "Harman in-ear",
+    preamp: -1.8,
+    filters: [f("LSC", 105.0, 0.7, 0.7), f("PK", 2429.0, 1.8, 0.96), f("PK", 158.0, -2.2, 0.75), f("PK", 715.0, 1.9, 0.98), f("PK", 1451.0, -0.9, 1.85), f("HSC", 10000.0, -7.7, 0.7), f("PK", 5597.0, 2.0, 2.85), f("PK", 7192.0, -1.3, 5.55), f("PK", 38.0, -0.2, 1.84), f("PK", 9619.0, -1.3, 3.31)],
+    jm1Curve: [-4.04, -3.96, -3.78, -3.55, -3.28, -2.98, -2.64, -2.27, -1.82, -1.31, -0.87, -0.65, -0.28, 0.13, 0.49, 0.81, 1.04, 1.15, 1.15, 1.01, 0.73, 0.31, -0.27, -0.97, -1.46, -1.44, -1.25, -0.79, -0.29, -0.13, -0.54, -1.45, -2.53, -3.53, -4.61, -6.07, -7.38, -7.18, -5.99, -6.27, -7.61, -7.59],
+  },
+];
+
+export function autoEqProfilesFor(model: AnyDeviceModel): AutoEqProfile[] {
+  if (model === "liberty4_nc") return LIBERTY_4_NC;
+  if (model === "life_q30" || model === "life_q30_cc") return LIFE_Q30;
+  if (model === "trn_conch") return TRN_CONCH;
+  return [];
 }
 
 // ---------------------------------------------------------------------------
@@ -362,4 +399,139 @@ export function profileCurveSamples(
   // remove level so it sits on the same zero line as the hardware curve
   const mean = raw.reduce((a, p) => a + p.db, 0) / raw.length;
   return raw.map((p) => ({ idx: p.idx, db: p.db - mean }));
+}
+
+
+export const WIRED_BAND_HZ = [62, 125, 250, 500, 1000, 2000, 4000, 8000, 12500, 16000];
+
+/**
+ * Fits any AutoEQ profile onto 10 octave-spaced PipeWire peaking bands (±12 dB)
+ * or uses the raw 10-band parametric filters for Harman, returning both the
+ * PipeWire filter chain and a safe negative preamp.
+ */
+export function buildWiredAutoEq(
+  profile: AutoEqProfile,
+  intensity = 1,
+  target: AutoEqTarget = "jm1"
+): { preamp: number; filters: WiredFilter[]; bandsDb: number[] } {
+  if (target === "harman") {
+    const filters: WiredFilter[] = profile.filters.map((flt) => ({
+      filter_type: flt.type,
+      fc: flt.fc,
+      gain: Math.round(flt.gain * intensity * 100) / 100,
+      q: flt.q,
+    }));
+    // Also compute 10-band visual representation for the chart
+    const bandsDb = WIRED_BAND_HZ.map((hz) => {
+      const v = profileResponseDb(profile, hz, "harman") * intensity;
+      return Math.max(-12, Math.min(12, Math.round(v * 10) / 10));
+    });
+    return {
+      preamp: Math.round(profile.preamp * intensity * 10) / 10,
+      filters,
+      bandsDb,
+    };
+  }
+
+  // Fit 10 peaking filters (Q=1.41, ±12 dB) onto the JM-1 curve
+  const raw = GRID.map((hz) => profileResponseDb(profile, hz, "jm1") * intensity);
+  const wSum = WEIGHTS.reduce((a, w) => a + w, 0);
+  const mean = raw.reduce((a, v, k) => a + v * WEIGHTS[k], 0) / wSum;
+  const desired = raw.map((v) => v - mean);
+
+  const nB = WIRED_BAND_HZ.length;
+  const basis = GRID.map((hz) =>
+    WIRED_BAND_HZ.map(
+      (fc) => biquadDb({ type: "PK", fc, gain: BASIS_GAIN, q: 1.41 }, hz) / BASIS_GAIN
+    )
+  );
+  const colNorm = WIRED_BAND_HZ.map((_, j) =>
+    GRID.reduce((a, _hz, k) => a + WEIGHTS[k] * basis[k][j] * basis[k][j], 0)
+  );
+  const clamp = (v: number) => Math.max(-12, Math.min(12, v));
+  const g = new Array(nB).fill(0);
+  const pred = new Array(GRID.length).fill(0);
+
+  for (let sweep = 0; sweep < 80; sweep++) {
+    for (let j = 0; j < nB; j++) {
+      let num = 0;
+      for (let k = 0; k < GRID.length; k++) {
+        num += WEIGHTS[k] * basis[k][j] * (desired[k] - pred[k] + basis[k][j] * g[j]);
+      }
+      const next = clamp(num / (colNorm[j] + 0.5));
+      const d = next - g[j];
+      if (d !== 0) {
+        for (let k = 0; k < GRID.length; k++) pred[k] += basis[k][j] * d;
+        g[j] = next;
+      }
+    }
+  }
+
+  const bandsDb = g.map((v) => Math.round(clamp(v) * 10) / 10);
+  const peakBoost = Math.max(0, ...bandsDb);
+  const preamp = Math.round(-Math.min(12, peakBoost + 0.5) * 10) / 10;
+  const filters: WiredFilter[] = WIRED_BAND_HZ.map((fc, i) => ({
+    filter_type: "PK",
+    fc,
+    gain: bandsDb[i],
+    q: 1.41,
+  }));
+  return { preamp, filters, bandsDb };
+}
+
+/** Parses standard AutoEQ / Squig.link / Equalizer APO ParametricEQ .txt files. */
+export function parseParametricEqTxt(text: string): {
+  preamp: number;
+  filters: WiredFilter[];
+  bandsDb: number[];
+} {
+  let preamp = 0;
+  const filters: WiredFilter[] = [];
+
+  for (const line of text.split(/\r?\n/)) {
+    const pm = line.match(/Preamp:\s*([+-]?[\d.]+)\s*dB/i);
+    if (pm) {
+      preamp = Number(pm[1]);
+      continue;
+    }
+    const fm = line.match(
+      /Filter\s+\d+:\s+ON\s+(PK|LSC|HSC)\s+Fc\s+([\d.]+)\s+Hz\s+Gain\s+([+-]?[\d.]+)\s+dB\s+Q\s+([\d.]+)/i
+    );
+    if (fm) {
+      filters.push({
+        filter_type: fm[1].toUpperCase() as "PK" | "LSC" | "HSC",
+        fc: Number(fm[2]),
+        gain: Number(fm[3]),
+        q: Number(fm[4]),
+      });
+    }
+  }
+
+  if (filters.length === 0) {
+    throw new Error("Nenhum filtro válido encontrado no arquivo .txt.");
+  }
+
+  const pseudo: AutoEqProfile = {
+    id: "imported",
+    source: "Importado",
+    rig: "PEQ",
+    target: "Custom",
+    preamp,
+    filters: filters.map((fl) => ({
+      type: fl.filter_type,
+      fc: fl.fc,
+      gain: fl.gain,
+      q: fl.q,
+    })),
+    jm1Curve: [],
+  };
+  const bandsDb = WIRED_BAND_HZ.map((hz) => {
+    const v = profileResponseDb(pseudo, hz, "harman");
+    return Math.max(-12, Math.min(12, Math.round(v * 10) / 10));
+  });
+  if (preamp === 0) {
+    const peak = Math.max(0, ...bandsDb);
+    preamp = -Math.round((peak + 0.5) * 10) / 10;
+  }
+  return { preamp, filters, bandsDb };
 }

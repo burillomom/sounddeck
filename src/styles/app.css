@@ -1419,3 +1419,55 @@ input {
 .autoeq-intensity input[type="range"]:active::-webkit-slider-thumb {
   transform: scale(1.12);
 }
+
+/* Wired headphones & PipeWire EQ */
+.device-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--border-edge);
+  margin: 0 3px;
+}
+
+.wired-mode-pill {
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--bg-well);
+  border: 1px solid var(--border-edge);
+  font-size: 11px;
+  color: var(--ink-secondary);
+}
+
+.wired-sink-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wired-sink-label {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.wired-sink-row .select-menu-root,
+.wired-sink-row .select-trigger {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.wired-sink-row .select-trigger-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eq-faders.cols-10 {
+  grid-template-columns: repeat(10, 1fr);
+}
+
+.wired-import-err {
+  font-size: 11.5px;
+  color: var(--accent-coral);
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--accent-coral-soft);
+}
